@@ -261,3 +261,51 @@ fn test_motorcycle_2027_rates_and_midday_timeslot() {
     assert_eq!(dt_wknd, DayType::Weekend);
     assert_eq!(holiday_wb, weekend_wb);
 }
+
+#[test]
+fn test_light_vehicle_2027_rates() {
+    let (cost_2027, _, dir, dt) = calculate_single_trip_cost(
+        "McCowan",
+        "Hwy404",
+        "2027-05-12",
+        "08:00 AM",
+        VehicleClass::LightVehicle,
+    )
+    .unwrap();
+    let (cost_2026, _, _, _) = calculate_single_trip_cost(
+        "McCowan",
+        "Hwy404",
+        "2026-05-12",
+        "08:00 AM",
+        VehicleClass::LightVehicle,
+    )
+    .unwrap();
+    assert_eq!(dir, Direction::Westbound);
+    assert_eq!(dt, DayType::Weekday);
+    assert!(
+        cost_2027 > cost_2026,
+        "2027 light vehicle cost should exceed 2026 cost"
+    );
+
+    // McCowan -> Hwy404 is 7.252 km in WB Zone 10; at 7 a.m. 2027 rate is 74.76¢/km -> $5.4215952
+    assert!((cost_2027 - 7.252 * 0.7476).abs() < 0.001);
+
+    // Holiday parity in 2027 (New Year's Day, Friday Jan 1, 2027 vs Saturday Jan 2, 2027)
+    let (holiday_eb, _, _, _) = calculate_single_trip_cost(
+        "QEW",
+        "Hwy404",
+        "2027-01-01",
+        "10:30 AM",
+        VehicleClass::LightVehicle,
+    )
+    .unwrap();
+    let (weekend_eb, _, _, _) = calculate_single_trip_cost(
+        "QEW",
+        "Hwy404",
+        "2027-01-02",
+        "10:30 AM",
+        VehicleClass::LightVehicle,
+    )
+    .unwrap();
+    assert_eq!(holiday_eb, weekend_eb);
+}
