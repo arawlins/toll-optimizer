@@ -210,3 +210,54 @@ fn test_vehicle_class_from_str() {
     );
     assert!("Unknown".parse::<VehicleClass>().is_err());
 }
+
+#[test]
+fn test_motorcycle_2027_rates_and_midday_timeslot() {
+    // 2027-05-12 is a Wednesday (Weekday).
+    let (cost_2027_eb, _, dir_eb, dt_eb) = calculate_single_trip_cost(
+        "Hwy427",
+        "Hwy400",
+        "2027-05-12",
+        "01:00 PM",
+        VehicleClass::Motorcycle,
+    )
+    .unwrap();
+    assert_eq!(dir_eb, Direction::Eastbound);
+    assert_eq!(dt_eb, DayType::Weekday);
+
+    // At 11:00 AM (10:30 AM slot), Zone 7 EB rate is 73.67¢/km vs 76.12¢/km in the new 12:30 PM slot.
+    let (cost_2027_11am, _, _, _) = calculate_single_trip_cost(
+        "Hwy427",
+        "Hwy400",
+        "2027-05-12",
+        "11:00 AM",
+        VehicleClass::Motorcycle,
+    )
+    .unwrap();
+    assert!(
+        cost_2027_eb > cost_2027_11am,
+        "2027 12:30 PM midday slot should reflect higher Zone 7 EB motorcycle rate than 10:30 AM slot"
+    );
+
+    // 2027-03-26 is Good Friday (Ontario statutory holiday) -> matches Saturday 2027-03-27.
+    let (holiday_wb, _, dir_wb, dt_hol) = calculate_single_trip_cost(
+        "McCowan",
+        "Hwy404",
+        "2027-03-26",
+        "10:30 AM",
+        VehicleClass::Motorcycle,
+    )
+    .unwrap();
+    let (weekend_wb, _, _, dt_wknd) = calculate_single_trip_cost(
+        "McCowan",
+        "Hwy404",
+        "2027-03-27",
+        "10:30 AM",
+        VehicleClass::Motorcycle,
+    )
+    .unwrap();
+    assert_eq!(dir_wb, Direction::Westbound);
+    assert_eq!(dt_hol, DayType::Holiday);
+    assert_eq!(dt_wknd, DayType::Weekend);
+    assert_eq!(holiday_wb, weekend_wb);
+}

@@ -54,6 +54,10 @@ pub enum VehicleClass {
 type RateTable = &'static [[f64; 12]];
 
 struct VehicleRateTables {
+    weekday_eb_2027: Option<RateTable>,
+    weekday_wb_2027: Option<RateTable>,
+    weekend_eb_2027: Option<RateTable>,
+    weekend_wb_2027: Option<RateTable>,
     weekday_eb_2026: RateTable,
     weekday_wb_2026: RateTable,
     weekend_eb_2026: RateTable,
@@ -65,11 +69,27 @@ struct VehicleRateTables {
 }
 
 impl VehicleRateTables {
+    const fn has_2027(&self) -> bool {
+        self.weekday_eb_2027.is_some()
+    }
+
     fn select(&self, day_type: &DayType, direction: &Direction, year: u32) -> RateTable {
-        let is_2026 = year >= 2026;
         let is_weekday = matches!(day_type, DayType::Weekday);
         let is_eb = matches!(direction, Direction::Eastbound);
 
+        if year >= 2027 {
+            let table_2027 = match (is_weekday, is_eb) {
+                (true, true) => self.weekday_eb_2027,
+                (true, false) => self.weekday_wb_2027,
+                (false, true) => self.weekend_eb_2027,
+                (false, false) => self.weekend_wb_2027,
+            };
+            if let Some(table) = table_2027 {
+                return table;
+            }
+        }
+
+        let is_2026 = year >= 2026;
         match (is_2026, is_weekday, is_eb) {
             (true, true, true) => self.weekday_eb_2026,
             (true, true, false) => self.weekday_wb_2026,
@@ -83,7 +103,56 @@ impl VehicleRateTables {
     }
 }
 
+fn timeslots_for_year_and_day(
+    year: u32,
+    has_2027: bool,
+    day_type: &DayType,
+) -> (&'static [&'static str], &'static [u32]) {
+    match day_type {
+        DayType::Weekday => {
+            if year >= 2027 && has_2027 {
+                (
+                    &WEEKDAY_TIMESLOTS_2027[..],
+                    &WEEKDAY_TIMESLOT_MINUTES_2027[..],
+                )
+            } else if year >= 2026 {
+                (
+                    &WEEKDAY_TIMESLOTS_2026[..],
+                    &WEEKDAY_TIMESLOT_MINUTES_2026[..],
+                )
+            } else {
+                (
+                    &WEEKDAY_TIMESLOTS_2025[..],
+                    &WEEKDAY_TIMESLOT_MINUTES_2025[..],
+                )
+            }
+        }
+        DayType::Weekend | DayType::Holiday => {
+            if year >= 2027 && has_2027 {
+                (
+                    &WEEKEND_TIMESLOTS_2027[..],
+                    &WEEKEND_TIMESLOT_MINUTES_2027[..],
+                )
+            } else if year >= 2026 {
+                (
+                    &WEEKEND_TIMESLOTS_2026[..],
+                    &WEEKEND_TIMESLOT_MINUTES_2026[..],
+                )
+            } else {
+                (
+                    &WEEKEND_TIMESLOTS_2025[..],
+                    &WEEKEND_TIMESLOT_MINUTES_2025[..],
+                )
+            }
+        }
+    }
+}
+
 const LIGHT_VEHICLE_RATE_TABLES: VehicleRateTables = VehicleRateTables {
+    weekday_eb_2027: None,
+    weekday_wb_2027: None,
+    weekend_eb_2027: None,
+    weekend_wb_2027: None,
     weekday_eb_2026: &light_vehicles::WEEKDAY_EB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2026,
     weekday_wb_2026: &light_vehicles::WEEKDAY_WB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2026,
     weekend_eb_2026: &light_vehicles::WEEKEND_EB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2026,
@@ -95,6 +164,10 @@ const LIGHT_VEHICLE_RATE_TABLES: VehicleRateTables = VehicleRateTables {
 };
 
 const HEAVY_SINGLE_UNIT_RATE_TABLES: VehicleRateTables = VehicleRateTables {
+    weekday_eb_2027: None,
+    weekday_wb_2027: None,
+    weekend_eb_2027: None,
+    weekend_wb_2027: None,
     weekday_eb_2026: &heavy_single_unit::WEEKDAY_EB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2026,
     weekday_wb_2026: &heavy_single_unit::WEEKDAY_WB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2026,
     weekend_eb_2026: &heavy_single_unit::WEEKEND_EB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2026,
@@ -106,6 +179,10 @@ const HEAVY_SINGLE_UNIT_RATE_TABLES: VehicleRateTables = VehicleRateTables {
 };
 
 const HEAVY_MULTIPLE_UNIT_RATE_TABLES: VehicleRateTables = VehicleRateTables {
+    weekday_eb_2027: None,
+    weekday_wb_2027: None,
+    weekend_eb_2027: None,
+    weekend_wb_2027: None,
     weekday_eb_2026: &heavy_multiple_unit::WEEKDAY_EB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2026,
     weekday_wb_2026: &heavy_multiple_unit::WEEKDAY_WB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2026,
     weekend_eb_2026: &heavy_multiple_unit::WEEKEND_EB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2026,
@@ -117,6 +194,10 @@ const HEAVY_MULTIPLE_UNIT_RATE_TABLES: VehicleRateTables = VehicleRateTables {
 };
 
 const MEDIUM_VEHICLE_RATE_TABLES: VehicleRateTables = VehicleRateTables {
+    weekday_eb_2027: None,
+    weekday_wb_2027: None,
+    weekend_eb_2027: None,
+    weekend_wb_2027: None,
     weekday_eb_2026: &medium_vehicles::WEEKDAY_EB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2026,
     weekday_wb_2026: &medium_vehicles::WEEKDAY_WB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2026,
     weekend_eb_2026: &medium_vehicles::WEEKEND_EB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2026,
@@ -128,6 +209,10 @@ const MEDIUM_VEHICLE_RATE_TABLES: VehicleRateTables = VehicleRateTables {
 };
 
 const MOTORCYCLE_RATE_TABLES: VehicleRateTables = VehicleRateTables {
+    weekday_eb_2027: Some(&motorcycles::WEEKDAY_EB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2027),
+    weekday_wb_2027: Some(&motorcycles::WEEKDAY_WB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2027),
+    weekend_eb_2027: Some(&motorcycles::WEEKEND_EB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2027),
+    weekend_wb_2027: Some(&motorcycles::WEEKEND_WB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2027),
     weekday_eb_2026: &motorcycles::WEEKDAY_EB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2026,
     weekday_wb_2026: &motorcycles::WEEKDAY_WB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2026,
     weekend_eb_2026: &motorcycles::WEEKEND_EB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2026,
@@ -180,19 +265,13 @@ impl VehicleClass {
         &self,
         day_type: &DayType,
         direction: &Direction,
-        is_2026: bool,
+        year: u32,
         timeslot_idx: usize,
     ) -> f64 {
         // All vehicle class modules have 12 zones, so we can calculate the average if not provided
         let mut total = 0.0;
         for zone_idx in 0..12 {
-            total += self.get_rate(
-                day_type,
-                direction,
-                if is_2026 { 2026 } else { 2025 },
-                timeslot_idx,
-                zone_idx,
-            );
+            total += self.get_rate(day_type, direction, year, timeslot_idx, zone_idx);
         }
         (total / 12.0 * 100.0).round() / 100.0
     }
@@ -404,28 +483,22 @@ impl TripRecord {
     /// Returns the number of pricing timeslots for this trip's year and day type.
     pub fn get_timeslot_count(&self) -> Option<usize> {
         let (_, _, year) = parse_date(&self.date_of_trip)?;
-        let count = match (year, self.day_type.as_ref()?) {
-            (y, DayType::Weekday) if y <= 2025 => WEEKDAY_TIMESLOTS_2025.len(),
-            (_, DayType::Weekday) => WEEKDAY_TIMESLOTS_2026.len(),
-            (y, DayType::Weekend) | (y, DayType::Holiday) if y <= 2025 => {
-                WEEKEND_TIMESLOTS_2025.len()
-            }
-            (_, DayType::Weekend) | (_, DayType::Holiday) => WEEKEND_TIMESLOTS_2026.len(),
-        };
-        Some(count)
+        let (slots, _) = timeslots_for_year_and_day(
+            year,
+            self.vehicle_class.rate_tables().has_2027(),
+            self.day_type.as_ref()?,
+        );
+        Some(slots.len())
     }
 
     /// Returns the pricing timeslot index for a specific minute offset.
     pub fn get_timeslot_index_for_minutes(&self, entry_minutes: u32) -> Option<usize> {
         let (_, _, year) = parse_date(&self.date_of_trip)?;
-        let slot_minutes = match (year, self.day_type.as_ref()?) {
-            (y, DayType::Weekday) if y <= 2025 => &WEEKDAY_TIMESLOT_MINUTES_2025[..],
-            (_, DayType::Weekday) => &WEEKDAY_TIMESLOT_MINUTES_2026[..],
-            (y, DayType::Weekend) | (y, DayType::Holiday) if y <= 2025 => {
-                &WEEKEND_TIMESLOT_MINUTES_2025[..]
-            }
-            (_, DayType::Weekend) | (_, DayType::Holiday) => &WEEKEND_TIMESLOT_MINUTES_2026[..],
-        };
+        let (_, slot_minutes) = timeslots_for_year_and_day(
+            year,
+            self.vehicle_class.rate_tables().has_2027(),
+            self.day_type.as_ref()?,
+        );
         Some(find_timeslot_index(entry_minutes, slot_minutes))
     }
 
@@ -550,14 +623,12 @@ impl TripRecord {
     /// Returns the timeslot labels that apply to this trip.
     pub fn get_timeslots(&self) -> Option<&'static [&'static str]> {
         let (_, _, year) = parse_date(&self.date_of_trip)?;
-        match (year, self.day_type.as_ref()?) {
-            (y, DayType::Weekday) if y <= 2025 => Some(&WEEKDAY_TIMESLOTS_2025[..]),
-            (_, DayType::Weekday) => Some(&WEEKDAY_TIMESLOTS_2026[..]),
-            (y, DayType::Weekend) | (y, DayType::Holiday) if y <= 2025 => {
-                Some(&WEEKEND_TIMESLOTS_2025[..])
-            }
-            (_, DayType::Weekend) | (_, DayType::Holiday) => Some(&WEEKEND_TIMESLOTS_2026[..]),
-        }
+        let (slots, _) = timeslots_for_year_and_day(
+            year,
+            self.vehicle_class.rate_tables().has_2027(),
+            self.day_type.as_ref()?,
+        );
+        Some(slots)
     }
 }
 
@@ -1681,43 +1752,22 @@ pub fn get_pricing(
         )
     })?;
 
-    let is_2026 = date.year() >= 2026;
-    let (slots, slot_minutes) = match (is_2026, &day_type) {
-        (true, DayType::Weekday) => (
-            &WEEKDAY_TIMESLOTS_2026[..],
-            &WEEKDAY_TIMESLOT_MINUTES_2026[..],
-        ),
-        (true, DayType::Weekend | DayType::Holiday) => (
-            &WEEKEND_TIMESLOTS_2026[..],
-            &WEEKEND_TIMESLOT_MINUTES_2026[..],
-        ),
-        (false, DayType::Weekday) => (
-            &WEEKDAY_TIMESLOTS_2025[..],
-            &WEEKDAY_TIMESLOT_MINUTES_2025[..],
-        ),
-        (false, DayType::Weekend | DayType::Holiday) => (
-            &WEEKEND_TIMESLOTS_2025[..],
-            &WEEKEND_TIMESLOT_MINUTES_2025[..],
-        ),
-    };
+    let year = date.year() as u32;
+    let has_2027 = vehicle_class.rate_tables().has_2027();
+    let (slots, slot_minutes) = timeslots_for_year_and_day(year, has_2027, &day_type);
 
     let current_idx = find_timeslot_index(minutes, slot_minutes);
 
     let next_idx = (current_idx + 1) % slot_minutes.len();
 
-    let (next_slots, next_day_type, next_is_2026) = if next_idx == 0 {
+    let (next_slots, next_day_type, next_year) = if next_idx == 0 {
         let next_date = date + Duration::days(1);
         let ndt = classify_day_type(next_date);
-        let n_is_2026 = next_date.year() >= 2026;
-        let ns = match (n_is_2026, &ndt) {
-            (true, DayType::Weekday) => &WEEKDAY_TIMESLOTS_2026[..],
-            (true, DayType::Weekend | DayType::Holiday) => &WEEKEND_TIMESLOTS_2026[..],
-            (false, DayType::Weekday) => &WEEKDAY_TIMESLOTS_2025[..],
-            (false, DayType::Weekend | DayType::Holiday) => &WEEKEND_TIMESLOTS_2025[..],
-        };
-        (ns, ndt, n_is_2026)
+        let ny = next_date.year() as u32;
+        let (ns, _) = timeslots_for_year_and_day(ny, has_2027, &ndt);
+        (ns, ndt, ny)
     } else {
-        (slots, day_type.clone(), is_2026)
+        (slots, day_type.clone(), year)
     };
 
     Ok(PricingResponse {
@@ -1726,13 +1776,13 @@ pub fn get_pricing(
             average_eb: vehicle_class.get_average_rate(
                 &day_type,
                 &Direction::Eastbound,
-                is_2026,
+                year,
                 current_idx,
             ),
             average_wb: vehicle_class.get_average_rate(
                 &day_type,
                 &Direction::Westbound,
-                is_2026,
+                year,
                 current_idx,
             ),
         },
@@ -1741,13 +1791,13 @@ pub fn get_pricing(
             average_eb: vehicle_class.get_average_rate(
                 &next_day_type,
                 &Direction::Eastbound,
-                next_is_2026,
+                next_year,
                 next_idx,
             ),
             average_wb: vehicle_class.get_average_rate(
                 &next_day_type,
                 &Direction::Westbound,
-                next_is_2026,
+                next_year,
                 next_idx,
             ),
         },
@@ -1797,22 +1847,8 @@ pub fn calculate_single_trip_cost(
     let year = date.year() as u32;
     warn_if_rates_stale(year);
 
-    let slot_minutes = match &day_type {
-        DayType::Weekday => {
-            if year <= 2025 {
-                &WEEKDAY_TIMESLOT_MINUTES_2025[..]
-            } else {
-                &WEEKDAY_TIMESLOT_MINUTES_2026[..]
-            }
-        }
-        DayType::Weekend | DayType::Holiday => {
-            if year <= 2025 {
-                &WEEKEND_TIMESLOT_MINUTES_2025[..]
-            } else {
-                &WEEKEND_TIMESLOT_MINUTES_2026[..]
-            }
-        }
-    };
+    let (_, slot_minutes) =
+        timeslots_for_year_and_day(year, vehicle_class.rate_tables().has_2027(), &day_type);
 
     let timeslot_idx = find_timeslot_index(minutes, slot_minutes);
 

@@ -16,7 +16,15 @@ pub const OLD_ACCESS_POINTS: [&str; 9] = [
     "Hwy418",
 ];
 
-/// Weekday pricing timeslot start times for 2026 and later.
+/// Weekday pricing timeslot start times for 2027 and later.
+pub const WEEKDAY_TIMESLOTS_2027: [&str; 9] = [
+    "5:00 AM", "7:00 AM", "9:30 AM", "10:30 AM", "12:30 PM", "2:30 PM", "3:30 PM", "6:00 PM",
+    "9:00 PM",
+];
+/// Minute offsets after midnight for 2027 weekday timeslots.
+pub const WEEKDAY_TIMESLOT_MINUTES_2027: [u32; 9] = [300, 420, 570, 630, 750, 870, 930, 1080, 1260];
+
+/// Weekday pricing timeslot start times for 2026 statements.
 pub const WEEKDAY_TIMESLOTS_2026: [&str; 8] = [
     "5:00 AM", "7:00 AM", "9:30 AM", "10:30 AM", "2:30 PM", "3:30 PM", "6:00 PM", "9:00 PM",
 ];
@@ -31,7 +39,12 @@ pub const WEEKDAY_TIMESLOTS_2025: [&str; 9] = [
 /// Minute offsets after midnight for 2025 weekday timeslots.
 pub const WEEKDAY_TIMESLOT_MINUTES_2025: [u32; 9] = [0, 360, 420, 570, 630, 870, 930, 1080, 1140];
 
-/// Weekend and holiday pricing timeslot start times for 2026 and later.
+/// Weekend and holiday pricing timeslot start times for 2027 and later.
+pub const WEEKEND_TIMESLOTS_2027: [&str; 4] = ["8:30 AM", "10:00 AM", "7:00 PM", "9:00 PM"];
+/// Minute offsets after midnight for 2027 weekend/holiday timeslots.
+pub const WEEKEND_TIMESLOT_MINUTES_2027: [u32; 4] = [510, 600, 1140, 1260];
+
+/// Weekend and holiday pricing timeslot start times for 2026 statements.
 pub const WEEKEND_TIMESLOTS_2026: [&str; 4] = ["8:30 AM", "10:00 AM", "7:00 PM", "9:00 PM"];
 /// Minute offsets after midnight for 2026 weekend/holiday timeslots.
 pub const WEEKEND_TIMESLOT_MINUTES_2026: [u32; 4] = [510, 600, 1140, 1260];
