@@ -26,6 +26,7 @@ The primary tool for analysis and pricing.
 **Analysis Options (Requires `<FILE>`):**
 - `<FILE>`: Path to the 407 ETR CSV statement file.
 - `--show-summary`: Suppresses individual trip details. (Works with JSON outputs).
+- `--2027-rates`: Calculates and includes the total bill cost at the 2027 rates (`total_cost_2027` in JSON `summary`), regardless of when the trips took place.
 
 **Pricing & Trip Options:**
 - `--current-price`: Display pricing info for the current timeslot.
@@ -37,10 +38,10 @@ The primary tool for analysis and pricing.
 ## Procedures
 
 ### 1. Monthly Analysis
-1.  **Run Tool**: `toll-optimizer --json --show-summary "<filename>.csv"`
+1.  **Run Tool**: `toll-optimizer --json --show-summary "<filename>.csv"` (add `--2027-rates` if the user wants to see or compare the bill total at 2027 rates).
 2.  **Validate**: If file not found, report error and stop. NEVER truncate output.
-3.  **Process Data**: Parse `summary`, `time_based_analysis`, and `distance_based_analysis`.
-4.  **Format Output**: You MUST use the **Monthly Analysis Report Template** below.
+3.  **Process Data**: Parse `summary` (including `total_cost_2027` when `--2027-rates` is used), `time_based_analysis`, and `distance_based_analysis`.
+4.  **Format Output**: You MUST use the **Monthly Analysis Report Template** below (including the 2027 total row when `--2027-rates` was requested).
 
 ### 2. Live Pricing
 1.  **Check Rates**: `toll-optimizer --current-price --json`

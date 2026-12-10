@@ -604,6 +604,58 @@ impl TripRecord {
             route_cost.distance_km,
         ))
     }
+
+    /// Returns the 2027 timeslot index for this trip's entry time.
+    pub fn get_timeslot_index_2027(&self) -> Option<usize> {
+        self.get_timeslot_index_for_time_2027(&self.entry_time)
+    }
+
+    /// Returns the 2027 timeslot index for a specific minute offset.
+    pub fn get_timeslot_index_for_minutes_2027(&self, entry_minutes: u32) -> Option<usize> {
+        let slot_minutes = match self.day_type.as_ref()? {
+            DayType::Weekday => &WEEKDAY_TIMESLOT_MINUTES_2027[..],
+            DayType::Weekend | DayType::Holiday => &WEEKEND_TIMESLOT_MINUTES_2027[..],
+        };
+        Some(find_timeslot_index(entry_minutes, slot_minutes))
+    }
+
+    /// Returns the 2027 timeslot index for a specific `H:MM AM/PM` time.
+    pub fn get_timeslot_index_for_time_2027(&self, time_str: &str) -> Option<usize> {
+        let entry_minutes = parse_time_to_minutes(time_str)?;
+        self.get_timeslot_index_for_minutes_2027(entry_minutes)
+    }
+
+    /// Calculates 2027 total estimated cost and distance for this trip.
+    ///
+    /// The returned cost includes the recalculated 2027 base toll plus the
+    /// statement's fixed trip toll and camera charge, regardless of the
+    /// original trip year.
+    pub fn calculate_cost_2027(&self) -> Option<(f64, f64)> {
+        let timeslot_idx = self.get_timeslot_index_2027()?;
+        let direction = self.direction.as_ref()?;
+        let day_type = self.day_type.as_ref()?;
+
+        let start_idx = self.get_access_point_index(&self.entry_point)?;
+        let end_idx = self.get_access_point_index(&self.exit_point)?;
+        let route_cost = calculate_route_cost(
+            start_idx,
+            end_idx,
+            direction,
+            day_type,
+            self.vehicle_class,
+            2027,
+            timeslot_idx,
+        )?;
+
+        let trip_toll = self.trip_toll_charge.trim().parse::<f64>().unwrap_or(0.0);
+        let camera = self.camera_charge.trim().parse::<f64>().unwrap_or(0.0);
+
+        Some((
+            route_cost.base_toll + trip_toll + camera,
+            route_cost.distance_km,
+        ))
+    }
+
     /// Returns the timeslot labels that apply to this trip.
     pub fn get_timeslots(&self) -> Option<&'static [&'static str]> {
         let (_, _, year) = parse_date(&self.date_of_trip)?;

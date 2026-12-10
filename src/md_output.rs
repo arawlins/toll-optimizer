@@ -16,6 +16,8 @@ pub struct AnalysisMarkdownReport<'report, 'trips> {
     pub total_skipped: usize,
     /// Total recorded bill cost in dollars.
     pub total_cost: f64,
+    /// Optional total estimated bill cost recalculated at 2027 rates.
+    pub total_cost_2027: Option<f64>,
     /// Total potential savings from time-based optimization.
     pub total_time_savings: f64,
     /// Total potential savings from distance-based optimization.
@@ -53,6 +55,7 @@ pub struct AnalysisMarkdownReport<'report, 'trips> {
 ///     total_processed: 10,
 ///     total_skipped: 2,
 ///     total_cost: 100.0,
+///     total_cost_2027: None,
 ///     total_time_savings: 5.0,
 ///     total_distance_savings: 2.0,
 ///     unknown_points: &[],
@@ -73,6 +76,7 @@ pub fn write_markdown<W: Write>(
         total_processed,
         total_skipped,
         total_cost,
+        total_cost_2027,
         total_time_savings,
         total_distance_savings,
         unknown_points,
@@ -89,6 +93,13 @@ pub fn write_markdown<W: Write>(
     writeln!(writer, "| Trips Processed | {} |", total_processed)?;
     writeln!(writer, "| Trips Skipped | {} |", total_skipped)?;
     writeln!(writer, "| Total Bill Cost | ${:.2} |", total_cost)?;
+    if let Some(cost_2027) = total_cost_2027 {
+        writeln!(
+            writer,
+            "| Total Bill Cost (2027 Rates) | ${:.2} |",
+            cost_2027
+        )?;
+    }
     writeln!(
         writer,
         "| Potential Time-Based Savings | ${:.2} |",

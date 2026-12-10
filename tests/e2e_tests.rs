@@ -234,6 +234,12 @@ fn test_e2e_list_timeslots() {
     assert!(!output.contains("2026+"));
     assert!(!output.contains("2025"));
     assert!(output.contains("5:00 AM"));
+    assert!(output.contains("12:30 PM"));
+
+    // Explicit 2026 date should list 2026 timeslots (no 12:30 PM slot)
+    let output_2026 = run_optimizer(&["--list-timeslots", "--date", "2026-05-12"]);
+    assert!(output_2026.contains("5:00 AM"));
+    assert!(!output_2026.contains("12:30 PM"));
 }
 
 #[test]
@@ -359,4 +365,53 @@ fn test_e2e_stale_rate_warning() {
     assert!(stdout.contains("--- Pricing Analysis for 2028-05-12"));
     assert!(stderr.contains("Warning: embedded 407 ETR rate tables only cover up to 2027."));
     assert!(stderr.contains("Pricing for 2028 reuses 2027 rates and may be outdated"));
+}
+
+#[test]
+fn test_e2e_2027_rates_flag_text_json_markdown() {
+    // Without flag: should not show 2027 Rates line
+    let baseline = run_optimizer(&["tests/csv/2026-04-28 - mixed case.csv"]);
+    assert!(!baseline.contains("Total Bill Cost (2027 Rates):"));
+
+    // With --2027-rates on 2026 CSV (text)
+    let text_2026 = run_optimizer(&["tests/csv/2026-04-28 - mixed case.csv", "--2027-rates"]);
+    assert!(text_2026.contains("Total Bill Cost: $389.23"));
+    assert!(text_2026.contains("Total Bill Cost (2027 Rates): $"));
+
+    // With --2027-rates on 2025 CSV (regardless of when trips took place)
+    let text_2025 = run_optimizer(&["tests/csv/2025-08-28 - light vehicles.csv", "--2027-rates"]);
+    assert!(text_2025.contains("Total Bill Cost: $438.35"));
+    assert!(text_2025.contains("Total Bill Cost (2027 Rates): $"));
+
+    // JSON output
+    let json_no_flag: serde_json::Value = serde_json::from_str(&run_optimizer(&[
+        "tests/csv/2026-04-28 - mixed case.csv",
+        "--json",
+    ]))
+    .expect("valid JSON");
+    assert!(json_no_flag["summary"].get("total_cost_2027").is_none());
+
+    let json_with_flag: serde_json::Value = serde_json::from_str(&run_optimizer(&[
+        "tests/csv/2026-04-28 - mixed case.csv",
+        "--2027-rates",
+        "--json",
+    ]))
+    .expect("valid JSON");
+    let total_cost = json_with_flag["summary"]["total_cost"].as_f64().unwrap();
+    let total_cost_2027 = json_with_flag["summary"]["total_cost_2027"]
+        .as_f64()
+        .unwrap();
+    assert!(
+        total_cost_2027 > total_cost,
+        "2027 bill total ({total_cost_2027}) should exceed 2026 bill total ({total_cost})"
+    );
+
+    // Markdown output
+    let md_with_flag = run_optimizer(&[
+        "tests/csv/2026-04-28 - mixed case.csv",
+        "--2027-rates",
+        "--markdown",
+    ]);
+    assert!(md_with_flag.contains("| Total Bill Cost | $389.23 |"));
+    assert!(md_with_flag.contains("| Total Bill Cost (2027 Rates) | $"));
 }

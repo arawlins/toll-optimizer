@@ -20,6 +20,7 @@ toll-optimizer statement.csv
 -   `-j, --json`: Outputs the analysis in a structured JSON format. This is the **recommended mode for LLMs** and automated reporting pipelines as it provides precise metadata (savings, optimization targets, and notes) without visual formatting overhead.
 -   `-m, --markdown`: Outputs the analysis in a clean Markdown format with tables, suitable for copying into reports or GitHub issues.
 -   `--show-summary`: Suppresses individual trip details in the output. Only the processing summary and cluster-level analysis (averages, totals, and optimization advice) will be shown. This works for standard, Markdown, and JSON outputs.
+-   `--2027-rates`: Calculates and displays the total bill cost using the 2027 407 ETR rate schedules in the processing summary (recalculating base per-km tolls at 2027 rates while preserving each trip's recorded trip toll and camera charges). Works with standard, Markdown, and JSON outputs.
 -   `-h, --help`: Displays usage information.
 
 ## Live Pricing and Trip Planning
@@ -74,8 +75,8 @@ The tool identifies routes you take frequently and suggests alternate entry or e
 -   **Optimization Note**: `[Exit on Warden to save $1.42]`
 -   **Rationale**: Sometimes exiting one ramp earlier and driving a short distance on a surface road can save a disproportionate amount in toll charges, especially during peak hours when per-km rates are high.
 
-### 3. 2026 Projections
-The CLI automatically calculates the cost of your current trips using the announced **2026 rate schedules**, helping you budget for future price increases.
+### 3. 2027 Rate Projections (`--2027-rates`)
+Pass `--2027-rates` when analyzing a statement to include `Total Bill Cost (2027 Rates)` (or `total_cost_2027` in `--json`) in the processing summary, helping you compare your statement against the 2027 rate schedules.
 
 ## Troubleshooting
 

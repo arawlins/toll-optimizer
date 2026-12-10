@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use chrono::Local;
+use chrono::{Datelike, Local, NaiveDate};
 use clap::Parser;
 use std::fs;
 use std::path::PathBuf;
@@ -61,6 +61,10 @@ struct Args {
     #[arg(long)]
     show_summary: bool,
 
+    /// Calculate and display the total bill cost at 2027 rates
+    #[arg(long = "2027-rates")]
+    rates_2027: bool,
+
     /// Install the toll-optimizer skill to AI assistants
     #[arg(long)]
     install: bool,
@@ -106,10 +110,40 @@ fn main() -> Result<()> {
     }
 
     if args.list_timeslots {
+        let year = match &args.date {
+            Some(date_str) => {
+                let date = NaiveDate::parse_from_str(date_str, "%Y-%m-%d").map_err(|e| {
+                    anyhow::anyhow!(
+                        "Invalid date format '{}'. Expected YYYY-MM-DD: {}",
+                        date_str,
+                        e
+                    )
+                })?;
+                date.year() as u32
+            }
+            None => 2027,
+        };
+        let (weekday_slots, weekend_slots): (&[&str], &[&str]) = if year >= 2027 {
+            (
+                &toll_optimizer::WEEKDAY_TIMESLOTS_2027,
+                &toll_optimizer::WEEKEND_TIMESLOTS_2027,
+            )
+        } else if year == 2026 {
+            (
+                &toll_optimizer::WEEKDAY_TIMESLOTS_2026,
+                &toll_optimizer::WEEKEND_TIMESLOTS_2026,
+            )
+        } else {
+            (
+                &toll_optimizer::WEEKDAY_TIMESLOTS_2025,
+                &toll_optimizer::WEEKEND_TIMESLOTS_2025,
+            )
+        };
+
         if args.json {
             let output = serde_json::json!({
-                "weekday": toll_optimizer::WEEKDAY_TIMESLOTS_2026,
-                "weekend_holiday": toll_optimizer::WEEKEND_TIMESLOTS_2026,
+                "weekday": weekday_slots,
+                "weekend_holiday": weekend_slots,
             });
             println!("{}", serde_json::to_string_pretty(&output)?);
             return Ok(());
@@ -118,11 +152,11 @@ fn main() -> Result<()> {
         if args.markdown {
             println!("# 407 ETR Pricing Timeslots\n");
             println!("## Weekday");
-            for slot in toll_optimizer::WEEKDAY_TIMESLOTS_2026 {
+            for slot in weekday_slots {
                 println!("- {}", slot);
             }
             println!("\n## Weekend/Holiday");
-            for slot in toll_optimizer::WEEKEND_TIMESLOTS_2026 {
+            for slot in weekend_slots {
                 println!("- {}", slot);
             }
             return Ok(());
@@ -130,11 +164,11 @@ fn main() -> Result<()> {
 
         println!("407 ETR Pricing Timeslots:");
         println!("  Weekday:");
-        for slot in toll_optimizer::WEEKDAY_TIMESLOTS_2026 {
+        for slot in weekday_slots {
             println!("    - {}", slot);
         }
         println!("  Weekend/Holiday:");
-        for slot in toll_optimizer::WEEKEND_TIMESLOTS_2026 {
+        for slot in weekend_slots {
             println!("    - {}", slot);
         }
         return Ok(());
@@ -291,6 +325,20 @@ fn main() -> Result<()> {
         .map(|t| t.get_total_recorded_cost())
         .sum();
 
+    let total_cost_2027: Option<f64> = if args.rates_2027 {
+        Some(
+            results
+                .trips
+                .iter()
+                .flat_map(|(_, trips)| trips.iter())
+                .filter_map(|t| t.calculate_cost_2027())
+                .map(|(cost, _)| cost)
+                .sum(),
+        )
+    } else {
+        None
+    };
+
     let total_time_savings: f64 = summaries_by_time
         .iter()
         .flat_map(|s| s.centroids.iter())
@@ -304,16 +352,38 @@ fn main() -> Result<()> {
         .sum();
 
     if args.json {
+        let mut summary = serde_json::Map::new();
+        summary.insert(
+            "total_processed".to_string(),
+            serde_json::json!(results.total_processed),
+        );
+        summary.insert(
+            "total_skipped".to_string(),
+            serde_json::json!(results.total_skipped),
+        );
+        summary.insert("total_cost".to_string(), serde_json::json!(total_cost));
+        if let Some(cost_2027) = total_cost_2027 {
+            summary.insert("total_cost_2027".to_string(), serde_json::json!(cost_2027));
+        }
+        summary.insert(
+            "total_potential_time_savings".to_string(),
+            serde_json::json!(total_time_savings),
+        );
+        summary.insert(
+            "total_potential_distance_savings".to_string(),
+            serde_json::json!(total_distance_savings),
+        );
+        summary.insert(
+            "unknown_points".to_string(),
+            serde_json::json!(results.unknown_points),
+        );
+        summary.insert(
+            "unknown_vehicle_classes".to_string(),
+            serde_json::json!(results.unknown_vehicle_classes),
+        );
+
         let mut output = serde_json::json!({
-            "summary": {
-                "total_processed": results.total_processed,
-                "total_skipped": results.total_skipped,
-                "total_cost": total_cost,
-                "total_potential_time_savings": total_time_savings,
-                "total_potential_distance_savings": total_distance_savings,
-                "unknown_points": results.unknown_points,
-                "unknown_vehicle_classes": results.unknown_vehicle_classes,
-            },
+            "summary": serde_json::Value::Object(summary),
             "time_based_analysis": summaries_by_time,
             "distance_based_analysis": summaries_by_distance,
         });
@@ -333,6 +403,7 @@ fn main() -> Result<()> {
             total_processed: results.total_processed,
             total_skipped: results.total_skipped,
             total_cost,
+            total_cost_2027,
             total_time_savings,
             total_distance_savings,
             unknown_points: &results.unknown_points,
@@ -347,6 +418,9 @@ fn main() -> Result<()> {
     println!("Trips Processed: {}", results.total_processed);
     println!("Trips Skipped:   {}", results.total_skipped);
     println!("Total Bill Cost: ${:.2}", total_cost);
+    if let Some(cost_2027) = total_cost_2027 {
+        println!("Total Bill Cost (2027 Rates): ${:.2}", cost_2027);
+    }
     println!(
         "Potential Time-Based Savings:     ${:.2}",
         total_time_savings

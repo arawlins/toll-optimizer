@@ -64,9 +64,10 @@ toll-optimizer path/to/your-statement.csv
 - `-j, --json`: Output results in JSON format (for agentic or programmatic use).
 - `-m, --markdown`: Output results in Markdown format (for reports).
 - `--show-summary`: Suppresses individual trip details in the output. Only the processing summary and cluster-level analysis (averages, totals, and optimization advice) will be shown. This works for standard, Markdown, and JSON outputs.
+- `--2027-rates`: Calculate and display the total price of the bill at the 2027 407 ETR rates in the processing summary. This works for standard, Markdown, and JSON outputs.
 #### Example:
 ```bash
-toll-optimizer csv/2026-01-28-Statement.csv
+toll-optimizer csv/2026-01-28-Statement.csv --2027-rates
 ```
 #### CSV Format
 The tool expects the standard CSV export format from the 407 ETR website. Ensure your file contains headers like `Date`, `Entry Time`, `Entry Point`, `Exit Point`, etc.
@@ -134,11 +135,15 @@ toll-optimizer --list-access-points
 - `-m, --markdown`: Output results in Markdown format (for reports).
 
 ### List Pricing Timeslots
-List all 407 ETR pricing timeslots for weekdays and weekends/holidays.
+List all 407 ETR pricing timeslots for weekdays and weekends/holidays (defaults to the 2027 schedule, or pass `--date <YYYY-MM-DD>` to inspect a specific year's schedule).
 
 ```bash
 toll-optimizer --list-timeslots
 ```
+#### Options:
+- `-j, --json`: Output results in JSON format (for agentic or programmatic use).
+- `-m, --markdown`: Output results in Markdown format (for reports).
+- `--date <DATE>`: Select the timeslot schedule for a specific date (`YYYY-MM-DD`).
 
 ### Help and Version
 Print help or version information.

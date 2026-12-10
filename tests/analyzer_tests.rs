@@ -122,6 +122,17 @@ fn test_year_boundary_pricing() {
         cost_26 > cost_25,
         "2026 toll pricing should be higher than 2025 pricing"
     );
+
+    let (cost_27_from_25, _) = year25_trip.calculate_cost_2027().unwrap();
+    let (cost_27_from_26, _) = year26_trip.calculate_cost_2027().unwrap();
+    assert!(
+        cost_27_from_26 > cost_26,
+        "2027 toll pricing should be higher than 2026 pricing"
+    );
+    assert!(
+        (cost_27_from_25 - cost_27_from_26).abs() < 0.001,
+        "calculate_cost_2027 should reprice identical weekday trips identically regardless of year"
+    );
 }
 
 #[test]
