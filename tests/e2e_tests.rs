@@ -349,8 +349,14 @@ fn test_e2e_show_summary_markdown() {
 
 #[test]
 fn test_e2e_stale_rate_warning() {
-    let (stdout, stderr) = run_optimizer_with_stderr(&["--current-price", "--date", "2027-05-12"]);
-    assert!(stdout.contains("--- Pricing Analysis for 2027-05-12"));
-    assert!(stderr.contains("Warning: embedded 407 ETR rate tables only cover up to 2026."));
-    assert!(stderr.contains("Pricing for 2027 reuses 2026 rates and may be outdated"));
+    let (_, stderr_2027) = run_optimizer_with_stderr(&["--current-price", "--date", "2027-05-12"]);
+    assert!(
+        stderr_2027.is_empty(),
+        "2027 dates should not emit a stale-rate warning once 2027 tables are embedded"
+    );
+
+    let (stdout, stderr) = run_optimizer_with_stderr(&["--current-price", "--date", "2028-05-12"]);
+    assert!(stdout.contains("--- Pricing Analysis for 2028-05-12"));
+    assert!(stderr.contains("Warning: embedded 407 ETR rate tables only cover up to 2027."));
+    assert!(stderr.contains("Pricing for 2028 reuses 2027 rates and may be outdated"));
 }

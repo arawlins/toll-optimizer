@@ -373,3 +373,35 @@ fn test_heavy_single_unit_2027_rates() {
     assert!(hsu_2027 > medium_2027);
     assert!(hsu_2027 > hsu_2026);
 }
+
+#[test]
+fn test_heavy_multiple_unit_2027_rates() {
+    let (hmu_2027, _, dir, dt) = calculate_single_trip_cost(
+        "QEW",
+        "Trafalgar",
+        "2027-05-12",
+        "01:00 PM",
+        VehicleClass::HeavyMultipleUnit,
+    )
+    .unwrap();
+    let (hsu_2027, _, _, _) = calculate_single_trip_cost(
+        "QEW",
+        "Trafalgar",
+        "2027-05-12",
+        "01:00 PM",
+        VehicleClass::HeavySingleUnit,
+    )
+    .unwrap();
+    let (hmu_2026, _, _, _) = calculate_single_trip_cost(
+        "QEW",
+        "Trafalgar",
+        "2026-05-12",
+        "01:00 PM",
+        VehicleClass::HeavyMultipleUnit,
+    )
+    .unwrap();
+    assert_eq!(dir, Direction::Eastbound);
+    assert_eq!(dt, DayType::Weekday);
+    assert!(hmu_2027 > hsu_2027);
+    assert!(hmu_2027 > hmu_2026);
+}

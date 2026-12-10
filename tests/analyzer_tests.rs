@@ -288,6 +288,12 @@ fn test_get_pricing_year_difference() {
         toll_optimizer::VehicleClass::LightVehicle,
     )
     .unwrap();
+    let p_2027 = toll_optimizer::get_pricing(
+        "2027-08-27",
+        "10:00 AM",
+        toll_optimizer::VehicleClass::LightVehicle,
+    )
+    .unwrap();
 
     assert!(
         p_2026.current.average_eb > p_2025.current.average_eb,
@@ -297,6 +303,24 @@ fn test_get_pricing_year_difference() {
         p_2026.current.average_wb > p_2025.current.average_wb,
         "2026 WB average rate should be higher than 2025"
     );
+    assert!(
+        p_2027.current.average_eb > p_2026.current.average_eb,
+        "2027 EB average rate should be higher than 2026"
+    );
+    assert!(
+        p_2027.current.average_wb > p_2026.current.average_wb,
+        "2027 WB average rate should be higher than 2026"
+    );
+
+    // Check 2027 midday 12:30 PM timeslot in get_pricing
+    let p_2027_midday = toll_optimizer::get_pricing(
+        "2027-08-27",
+        "01:00 PM",
+        toll_optimizer::VehicleClass::LightVehicle,
+    )
+    .unwrap();
+    assert_eq!(p_2027_midday.current.timeslot, "12:30 PM");
+    assert_eq!(p_2027_midday.next.timeslot, "2:30 PM");
 }
 
 #[test]
