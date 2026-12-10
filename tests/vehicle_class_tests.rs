@@ -309,3 +309,35 @@ fn test_light_vehicle_2027_rates() {
     .unwrap();
     assert_eq!(holiday_eb, weekend_eb);
 }
+
+#[test]
+fn test_medium_vehicle_2027_rates() {
+    let (medium_2027, _, dir, dt) = calculate_single_trip_cost(
+        "QEW",
+        "Trafalgar",
+        "2027-05-12",
+        "01:00 PM",
+        VehicleClass::MediumVehicle,
+    )
+    .unwrap();
+    let (light_2027, _, _, _) = calculate_single_trip_cost(
+        "QEW",
+        "Trafalgar",
+        "2027-05-12",
+        "01:00 PM",
+        VehicleClass::LightVehicle,
+    )
+    .unwrap();
+    let (medium_2026, _, _, _) = calculate_single_trip_cost(
+        "QEW",
+        "Trafalgar",
+        "2026-05-12",
+        "01:00 PM",
+        VehicleClass::MediumVehicle,
+    )
+    .unwrap();
+    assert_eq!(dir, Direction::Eastbound);
+    assert_eq!(dt, DayType::Weekday);
+    assert!(medium_2027 > light_2027);
+    assert!(medium_2027 > medium_2026);
+}

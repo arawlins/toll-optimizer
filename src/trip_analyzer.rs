@@ -194,10 +194,10 @@ const HEAVY_MULTIPLE_UNIT_RATE_TABLES: VehicleRateTables = VehicleRateTables {
 };
 
 const MEDIUM_VEHICLE_RATE_TABLES: VehicleRateTables = VehicleRateTables {
-    weekday_eb_2027: None,
-    weekday_wb_2027: None,
-    weekend_eb_2027: None,
-    weekend_wb_2027: None,
+    weekday_eb_2027: Some(&medium_vehicles::WEEKDAY_EB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2027),
+    weekday_wb_2027: Some(&medium_vehicles::WEEKDAY_WB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2027),
+    weekend_eb_2027: Some(&medium_vehicles::WEEKEND_EB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2027),
+    weekend_wb_2027: Some(&medium_vehicles::WEEKEND_WB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2027),
     weekday_eb_2026: &medium_vehicles::WEEKDAY_EB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2026,
     weekday_wb_2026: &medium_vehicles::WEEKDAY_WB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2026,
     weekend_eb_2026: &medium_vehicles::WEEKEND_EB_TOLL_PRICES_BY_TIMESLOT_AND_ZONE_2026,
