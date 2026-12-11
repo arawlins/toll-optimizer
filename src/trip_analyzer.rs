@@ -1714,13 +1714,9 @@ pub fn compare_trips_by_year(
     let mut trip_years = all_trips
         .iter()
         .filter_map(|t| parse_date(&t.date_of_trip).map(|(_, _, year)| year));
-    let single_bill_year = trip_years.next().and_then(|first| {
-        if trip_years.all(|y| y == first) {
-            Some(first)
-        } else {
-            None
-        }
-    });
+    let single_bill_year = trip_years
+        .next()
+        .filter(|&first| trip_years.all(|y| y == first));
 
     (OLDEST_RATE_TABLE_YEAR..=NEWEST_RATE_TABLE_YEAR)
         .filter(|&year| single_bill_year != Some(year))
