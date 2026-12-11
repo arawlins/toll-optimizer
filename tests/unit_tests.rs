@@ -94,7 +94,7 @@ fn test_write_markdown_processing_summary() {
         total_processed: 5,
         total_skipped: 1,
         total_cost: 42.50,
-        total_cost_2027: None,
+        yearly_cost_comparisons: &[],
         total_time_savings: 5.00,
         total_distance_savings: 2.50,
         unknown_points: &[],
@@ -107,16 +107,18 @@ fn test_write_markdown_processing_summary() {
     assert!(output.contains("# Toll Optimizer Analysis Report"));
     assert!(output.contains("| Trips Processed | 5 |"));
     assert!(output.contains("| Total Bill Cost | $42.50 |"));
+    assert!(!output.contains("Total Bill Cost (2025 Rates)"));
     assert!(!output.contains("Total Bill Cost (2027 Rates)"));
 
-    let mut buffer_2027 = Vec::new();
-    let report_2027 = AnalysisMarkdownReport {
+    let mut buffer_cmp = Vec::new();
+    let comparisons = [(2025, 35.00), (2027, 50.75)];
+    let report_cmp = AnalysisMarkdownReport {
         summaries_by_time: &[],
         summaries_by_distance: &[],
         total_processed: 5,
         total_skipped: 1,
         total_cost: 42.50,
-        total_cost_2027: Some(50.75),
+        yearly_cost_comparisons: &comparisons,
         total_time_savings: 5.00,
         total_distance_savings: 2.50,
         unknown_points: &[],
@@ -124,7 +126,8 @@ fn test_write_markdown_processing_summary() {
         camera_charges: &camera_charges,
         show_summary: false,
     };
-    write_markdown(&mut buffer_2027, report_2027).expect("write markdown failed");
-    let output_2027 = String::from_utf8(buffer_2027).expect("valid utf8");
-    assert!(output_2027.contains("| Total Bill Cost (2027 Rates) | $50.75 |"));
+    write_markdown(&mut buffer_cmp, report_cmp).expect("write markdown failed");
+    let output_cmp = String::from_utf8(buffer_cmp).expect("valid utf8");
+    assert!(output_cmp.contains("| Total Bill Cost (2025 Rates) | $35.00 |"));
+    assert!(output_cmp.contains("| Total Bill Cost (2027 Rates) | $50.75 |"));
 }

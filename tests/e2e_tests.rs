@@ -368,20 +368,46 @@ fn test_e2e_stale_rate_warning() {
 }
 
 #[test]
-fn test_e2e_2027_rates_flag_text_json_markdown() {
-    // Without flag: should not show 2027 Rates line
+fn test_e2e_compare_years_flag_text_json_markdown() {
+    // Without flag: should not show yearly comparison lines
     let baseline = run_optimizer(&["tests/csv/2026-04-28 - mixed case.csv"]);
+    assert!(!baseline.contains("Total Bill Cost (2025 Rates):"));
     assert!(!baseline.contains("Total Bill Cost (2027 Rates):"));
 
-    // With --2027-rates on 2026 CSV (text)
-    let text_2026 = run_optimizer(&["tests/csv/2026-04-28 - mixed case.csv", "--2027-rates"]);
+    // 2026 bill with --compare-years (text) -> shows 2025 and 2027, omits 2026
+    let text_2026 = run_optimizer(&["tests/csv/2026-04-28 - mixed case.csv", "--compare-years"]);
     assert!(text_2026.contains("Total Bill Cost: $389.23"));
+    assert!(text_2026.contains("Total Bill Cost (2025 Rates): $"));
+    assert!(!text_2026.contains("Total Bill Cost (2026 Rates): $"));
     assert!(text_2026.contains("Total Bill Cost (2027 Rates): $"));
 
-    // With --2027-rates on 2025 CSV (regardless of when trips took place)
-    let text_2025 = run_optimizer(&["tests/csv/2025-08-28 - light vehicles.csv", "--2027-rates"]);
+    // 2025 bill with --compare-years (text) -> shows 2026 and 2027, omits 2025
+    let text_2025 = run_optimizer(&[
+        "tests/csv/2025-08-28 - light vehicles.csv",
+        "--compare-years",
+    ]);
     assert!(text_2025.contains("Total Bill Cost: $438.35"));
+    assert!(!text_2025.contains("Total Bill Cost (2025 Rates): $"));
+    assert!(text_2025.contains("Total Bill Cost (2026 Rates): $"));
     assert!(text_2025.contains("Total Bill Cost (2027 Rates): $"));
+
+    // 2027 synthetic bill with --compare-years (text) -> shows 2025 and 2026, omits 2027
+    let mut temp_2027 = tempfile::NamedTempFile::new().expect("create temp csv");
+    use std::io::Write;
+    writeln!(
+        temp_2027,
+        "\"Transponder/Plate Number\",\"Vehicle Class\",\"Date of Trip\",\"Entry Time\",\"Entry Point\",\"Exit Point\",\"Distance (km)\",\"Toll Charge ($)\",\"Trip Toll Charge ($)\",\"Camera Charge ($)\""
+    )
+    .unwrap();
+    writeln!(
+        temp_2027,
+        "\"A12345K1\",\"Light vehicle\",\"12 May 27\",\"8:00 AM\",\"McCowan\",\"Hwy404\",\"7.252\",\"5.42\",\"1.00\",\"0.00\""
+    )
+    .unwrap();
+    let text_2027 = run_optimizer(&[temp_2027.path().to_str().unwrap(), "--compare-years"]);
+    assert!(text_2027.contains("Total Bill Cost (2025 Rates): $"));
+    assert!(text_2027.contains("Total Bill Cost (2026 Rates): $"));
+    assert!(!text_2027.contains("Total Bill Cost (2027 Rates): $"));
 
     // JSON output
     let json_no_flag: serde_json::Value = serde_json::from_str(&run_optimizer(&[
@@ -389,29 +415,38 @@ fn test_e2e_2027_rates_flag_text_json_markdown() {
         "--json",
     ]))
     .expect("valid JSON");
-    assert!(json_no_flag["summary"].get("total_cost_2027").is_none());
+    assert!(
+        json_no_flag["summary"]
+            .get("yearly_cost_comparison")
+            .is_none()
+    );
 
     let json_with_flag: serde_json::Value = serde_json::from_str(&run_optimizer(&[
         "tests/csv/2026-04-28 - mixed case.csv",
-        "--2027-rates",
+        "--compare-years",
         "--json",
     ]))
     .expect("valid JSON");
     let total_cost = json_with_flag["summary"]["total_cost"].as_f64().unwrap();
-    let total_cost_2027 = json_with_flag["summary"]["total_cost_2027"]
-        .as_f64()
-        .unwrap();
+    let cmp = json_with_flag["summary"]["yearly_cost_comparison"]
+        .as_object()
+        .expect("yearly_cost_comparison object");
+    assert!(cmp.get("2026").is_none());
+    let cost_2025 = cmp["2025"].as_f64().unwrap();
+    let cost_2027 = cmp["2027"].as_f64().unwrap();
     assert!(
-        total_cost_2027 > total_cost,
-        "2027 bill total ({total_cost_2027}) should exceed 2026 bill total ({total_cost})"
+        cost_2025 < total_cost && cost_2027 > total_cost,
+        "Expected 2025 ({cost_2025}) < 2026 ({total_cost}) < 2027 ({cost_2027})"
     );
 
     // Markdown output
     let md_with_flag = run_optimizer(&[
         "tests/csv/2026-04-28 - mixed case.csv",
-        "--2027-rates",
+        "--compare-years",
         "--markdown",
     ]);
     assert!(md_with_flag.contains("| Total Bill Cost | $389.23 |"));
+    assert!(md_with_flag.contains("| Total Bill Cost (2025 Rates) | $"));
+    assert!(!md_with_flag.contains("| Total Bill Cost (2026 Rates) | $"));
     assert!(md_with_flag.contains("| Total Bill Cost (2027 Rates) | $"));
 }

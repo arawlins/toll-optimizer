@@ -580,58 +580,23 @@ impl TripRecord {
     /// The returned cost includes the recalculated 2026 base toll plus the
     /// statement's fixed trip toll and camera charge.
     pub fn calculate_cost_2026(&self) -> Option<(f64, f64)> {
-        let timeslot_idx = self.get_timeslot_index_2026()?;
-        let direction = self.direction.as_ref()?;
-        let day_type = self.day_type.as_ref()?;
-
-        let start_idx = self.get_access_point_index(&self.entry_point)?;
-        let end_idx = self.get_access_point_index(&self.exit_point)?;
-        let route_cost = calculate_route_cost(
-            start_idx,
-            end_idx,
-            direction,
-            day_type,
-            self.vehicle_class,
-            2026,
-            timeslot_idx,
-        )?;
-
-        let trip_toll = self.trip_toll_charge.trim().parse::<f64>().unwrap_or(0.0);
-        let camera = self.camera_charge.trim().parse::<f64>().unwrap_or(0.0);
-
-        Some((
-            route_cost.base_toll + trip_toll + camera,
-            route_cost.distance_km,
-        ))
+        self.calculate_cost_for_year(2026)
     }
 
-    /// Returns the 2027 timeslot index for this trip's entry time.
-    pub fn get_timeslot_index_2027(&self) -> Option<usize> {
-        self.get_timeslot_index_for_time_2027(&self.entry_time)
-    }
-
-    /// Returns the 2027 timeslot index for a specific minute offset.
-    pub fn get_timeslot_index_for_minutes_2027(&self, entry_minutes: u32) -> Option<usize> {
-        let slot_minutes = match self.day_type.as_ref()? {
-            DayType::Weekday => &WEEKDAY_TIMESLOT_MINUTES_2027[..],
-            DayType::Weekend | DayType::Holiday => &WEEKEND_TIMESLOT_MINUTES_2027[..],
-        };
+    /// Returns the timeslot index for this trip's entry time under a target rate year.
+    pub fn get_timeslot_index_for_year(&self, year: u32) -> Option<usize> {
+        let entry_minutes = parse_time_to_minutes(&self.entry_time)?;
+        let (_, slot_minutes) = timeslots_for_year_and_day(year, self.day_type.as_ref()?);
         Some(find_timeslot_index(entry_minutes, slot_minutes))
     }
 
-    /// Returns the 2027 timeslot index for a specific `H:MM AM/PM` time.
-    pub fn get_timeslot_index_for_time_2027(&self, time_str: &str) -> Option<usize> {
-        let entry_minutes = parse_time_to_minutes(time_str)?;
-        self.get_timeslot_index_for_minutes_2027(entry_minutes)
-    }
-
-    /// Calculates 2027 total estimated cost and distance for this trip.
+    /// Calculates total estimated cost and distance for this trip using a specific rate year.
     ///
-    /// The returned cost includes the recalculated 2027 base toll plus the
-    /// statement's fixed trip toll and camera charge, regardless of the
-    /// original trip year.
-    pub fn calculate_cost_2027(&self) -> Option<(f64, f64)> {
-        let timeslot_idx = self.get_timeslot_index_2027()?;
+    /// The returned cost includes the recalculated base toll at the target year's
+    /// rate schedule and timeslots plus the statement's recorded trip toll and
+    /// camera charges.
+    pub fn calculate_cost_for_year(&self, year: u32) -> Option<(f64, f64)> {
+        let timeslot_idx = self.get_timeslot_index_for_year(year)?;
         let direction = self.direction.as_ref()?;
         let day_type = self.day_type.as_ref()?;
 
@@ -643,7 +608,7 @@ impl TripRecord {
             direction,
             day_type,
             self.vehicle_class,
-            2027,
+            year,
             timeslot_idx,
         )?;
 
@@ -1719,11 +1684,56 @@ pub fn parse_time_flexible(time_str: &str) -> Option<u32> {
     None
 }
 
+/// Oldest year covered by the embedded 407 ETR rate tables.
+pub const OLDEST_RATE_TABLE_YEAR: u32 = 2025;
+
 /// Newest year covered by the embedded 407 ETR rate tables.
 ///
 /// Bump this constant whenever 407 ETR publishes new annual rates and the
 /// tables in `src/vehicle_class/` and `src/constants.rs` are updated to match.
 pub const NEWEST_RATE_TABLE_YEAR: u32 = 2027;
+
+/// Recalculates the total bill cost across all embedded rate years other than the bill's own year.
+///
+/// If all parsed trips occur in a single year (e.g., 2026), that year is omitted
+/// from the returned list so only the other available rate years (e.g., 2025 and
+/// 2027) are compared. If a statement spans multiple years, all embedded rate
+/// years are included. Returns an empty `Vec` when no trips are present.
+pub fn compare_trips_by_year(
+    trips_by_transponder_direction: &[((String, Direction), Vec<TripRecord>)],
+) -> Vec<(u32, f64)> {
+    let all_trips: Vec<&TripRecord> = trips_by_transponder_direction
+        .iter()
+        .flat_map(|(_, trips)| trips.iter())
+        .collect();
+
+    if all_trips.is_empty() {
+        return Vec::new();
+    }
+
+    let mut trip_years = all_trips
+        .iter()
+        .filter_map(|t| parse_date(&t.date_of_trip).map(|(_, _, year)| year));
+    let single_bill_year = trip_years.next().and_then(|first| {
+        if trip_years.all(|y| y == first) {
+            Some(first)
+        } else {
+            None
+        }
+    });
+
+    (OLDEST_RATE_TABLE_YEAR..=NEWEST_RATE_TABLE_YEAR)
+        .filter(|&year| single_bill_year != Some(year))
+        .map(|year| {
+            let total: f64 = all_trips
+                .iter()
+                .filter_map(|t| t.calculate_cost_for_year(year))
+                .map(|(cost, _)| cost)
+                .sum();
+            (year, total)
+        })
+        .collect()
+}
 
 /// Tracks whether the stale-rate warning has already been printed.
 static STALE_RATE_WARNING_EMITTED: AtomicBool = AtomicBool::new(false);

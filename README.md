@@ -64,10 +64,10 @@ toll-optimizer path/to/your-statement.csv
 - `-j, --json`: Output results in JSON format (for agentic or programmatic use).
 - `-m, --markdown`: Output results in Markdown format (for reports).
 - `--show-summary`: Suppresses individual trip details in the output. Only the processing summary and cluster-level analysis (averages, totals, and optimization advice) will be shown. This works for standard, Markdown, and JSON outputs.
-- `--2027-rates`: Calculate and display the total price of the bill at the 2027 407 ETR rates in the processing summary. This works for standard, Markdown, and JSON outputs.
+- `--compare-years`: Calculate and display the total price of the bill across all other available 407 ETR rate years (e.g., 2025 and 2027 rates for a 2026 bill) in the processing summary. This works for standard, Markdown, and JSON outputs.
 #### Example:
 ```bash
-toll-optimizer csv/2026-01-28-Statement.csv --2027-rates
+toll-optimizer csv/2026-01-28-Statement.csv --compare-years
 ```
 #### CSV Format
 The tool expects the standard CSV export format from the 407 ETR website. Ensure your file contains headers like `Date`, `Entry Time`, `Entry Point`, `Exit Point`, etc.

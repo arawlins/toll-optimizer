@@ -6,8 +6,9 @@ use std::path::PathBuf;
 
 use toll_optimizer::{
     AnalysisMarkdownReport, DayType, SingleTripMarkdownReport, VehicleClass,
-    analyze_trips_by_distance, analyze_trips_by_time, calculate_single_trip_cost, get_pricing,
-    parse_trips, print_markdown, print_pricing_markdown, print_single_trip_markdown,
+    analyze_trips_by_distance, analyze_trips_by_time, calculate_single_trip_cost,
+    compare_trips_by_year, get_pricing, parse_trips, print_markdown, print_pricing_markdown,
+    print_single_trip_markdown,
 };
 
 #[derive(Parser, Debug)]
@@ -61,9 +62,9 @@ struct Args {
     #[arg(long)]
     show_summary: bool,
 
-    /// Calculate and display the total bill cost at 2027 rates
-    #[arg(long = "2027-rates")]
-    rates_2027: bool,
+    /// Compare total bill cost across all other available rate years
+    #[arg(long)]
+    compare_years: bool,
 
     /// Install the toll-optimizer skill to AI assistants
     #[arg(long)]
@@ -325,18 +326,10 @@ fn main() -> Result<()> {
         .map(|t| t.get_total_recorded_cost())
         .sum();
 
-    let total_cost_2027: Option<f64> = if args.rates_2027 {
-        Some(
-            results
-                .trips
-                .iter()
-                .flat_map(|(_, trips)| trips.iter())
-                .filter_map(|t| t.calculate_cost_2027())
-                .map(|(cost, _)| cost)
-                .sum(),
-        )
+    let yearly_cost_comparisons: Vec<(u32, f64)> = if args.compare_years {
+        compare_trips_by_year(&results.trips)
     } else {
-        None
+        Vec::new()
     };
 
     let total_time_savings: f64 = summaries_by_time
@@ -362,8 +355,15 @@ fn main() -> Result<()> {
             serde_json::json!(results.total_skipped),
         );
         summary.insert("total_cost".to_string(), serde_json::json!(total_cost));
-        if let Some(cost_2027) = total_cost_2027 {
-            summary.insert("total_cost_2027".to_string(), serde_json::json!(cost_2027));
+        if !yearly_cost_comparisons.is_empty() {
+            let mut comparisons = serde_json::Map::new();
+            for &(year, cost) in &yearly_cost_comparisons {
+                comparisons.insert(year.to_string(), serde_json::json!(cost));
+            }
+            summary.insert(
+                "yearly_cost_comparison".to_string(),
+                serde_json::Value::Object(comparisons),
+            );
         }
         summary.insert(
             "total_potential_time_savings".to_string(),
@@ -403,7 +403,7 @@ fn main() -> Result<()> {
             total_processed: results.total_processed,
             total_skipped: results.total_skipped,
             total_cost,
-            total_cost_2027,
+            yearly_cost_comparisons: &yearly_cost_comparisons,
             total_time_savings,
             total_distance_savings,
             unknown_points: &results.unknown_points,
@@ -418,8 +418,8 @@ fn main() -> Result<()> {
     println!("Trips Processed: {}", results.total_processed);
     println!("Trips Skipped:   {}", results.total_skipped);
     println!("Total Bill Cost: ${:.2}", total_cost);
-    if let Some(cost_2027) = total_cost_2027 {
-        println!("Total Bill Cost (2027 Rates): ${:.2}", cost_2027);
+    for &(year, cost) in &yearly_cost_comparisons {
+        println!("Total Bill Cost ({} Rates): ${:.2}", year, cost);
     }
     println!(
         "Potential Time-Based Savings:     ${:.2}",

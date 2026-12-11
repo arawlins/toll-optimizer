@@ -1,6 +1,6 @@
 use toll_optimizer::{
     DayType, Direction, analyze_trips_by_distance, analyze_trips_by_time,
-    calculate_single_trip_cost, parse_trips,
+    calculate_single_trip_cost, compare_trips_by_year, parse_trips,
 };
 
 #[test]
@@ -123,16 +123,76 @@ fn test_year_boundary_pricing() {
         "2026 toll pricing should be higher than 2025 pricing"
     );
 
-    let (cost_27_from_25, _) = year25_trip.calculate_cost_2027().unwrap();
-    let (cost_27_from_26, _) = year26_trip.calculate_cost_2027().unwrap();
+    let (cost_27_from_25, _) = year25_trip.calculate_cost_for_year(2027).unwrap();
+    let (cost_27_from_26, _) = year26_trip.calculate_cost_for_year(2027).unwrap();
+    let (cost_25_from_26, _) = year26_trip.calculate_cost_for_year(2025).unwrap();
     assert!(
         cost_27_from_26 > cost_26,
         "2027 toll pricing should be higher than 2026 pricing"
     );
     assert!(
-        (cost_27_from_25 - cost_27_from_26).abs() < 0.001,
-        "calculate_cost_2027 should reprice identical weekday trips identically regardless of year"
+        cost_25_from_26 < cost_26,
+        "2025 toll pricing should be lower than 2026 pricing"
     );
+    assert!(
+        (cost_27_from_25 - cost_27_from_26).abs() < 0.001,
+        "calculate_cost_for_year should reprice identical weekday trips identically regardless of year"
+    );
+}
+
+#[test]
+fn test_compare_trips_by_year() {
+    let header = "\"Transponder/Plate Number\",\"Vehicle Class\",\"Date of Trip\",\"Entry Time\",\"Entry Point\",\"Exit Point\",\"Distance (km)\",\"Toll Charge ($)\",\"Trip Toll Charge ($)\",\"Camera Charge ($)\"";
+
+    // 2025 bill -> compares 2026 and 2027
+    let parsed_2025 = parse_trips(
+        format!(
+            "{header}\n\"PLATE\",\"Light vehicle\",\"28 Aug 25\",\"10:00 AM\",\"QEW\",\"Hwy404\",\"10.0\",\"5.00\",\"1.00\",\"0.00\""
+        )
+        .as_bytes(),
+    );
+    let cmp_2025 = compare_trips_by_year(&parsed_2025.trips);
+    let years_2025: Vec<u32> = cmp_2025.iter().map(|&(y, _)| y).collect();
+    assert_eq!(years_2025, vec![2026, 2027]);
+    assert!(cmp_2025[1].1 > cmp_2025[0].1);
+
+    // 2026 bill -> compares 2025 and 2027
+    let parsed_2026 = parse_trips(
+        format!(
+            "{header}\n\"PLATE\",\"Light vehicle\",\"28 Aug 26\",\"10:00 AM\",\"QEW\",\"Hwy404\",\"10.0\",\"5.00\",\"1.00\",\"0.00\""
+        )
+        .as_bytes(),
+    );
+    let cmp_2026 = compare_trips_by_year(&parsed_2026.trips);
+    let years_2026: Vec<u32> = cmp_2026.iter().map(|&(y, _)| y).collect();
+    assert_eq!(years_2026, vec![2025, 2027]);
+    assert!(cmp_2026[1].1 > cmp_2026[0].1);
+
+    // 2027 bill -> compares 2025 and 2026
+    let parsed_2027 = parse_trips(
+        format!(
+            "{header}\n\"PLATE\",\"Light vehicle\",\"27 Aug 27\",\"10:00 AM\",\"QEW\",\"Hwy404\",\"10.0\",\"5.00\",\"1.00\",\"0.00\""
+        )
+        .as_bytes(),
+    );
+    let cmp_2027 = compare_trips_by_year(&parsed_2027.trips);
+    let years_2027: Vec<u32> = cmp_2027.iter().map(|&(y, _)| y).collect();
+    assert_eq!(years_2027, vec![2025, 2026]);
+    assert!(cmp_2027[1].1 > cmp_2027[0].1);
+
+    // Mixed-year bill (Dec 2025 + Jan 2026) -> compares all embedded years (2025, 2026, 2027)
+    let parsed_mixed = parse_trips(
+        format!(
+            "{header}\n\"PLATE\",\"Light vehicle\",\"30 Dec 25\",\"10:00 AM\",\"QEW\",\"Hwy404\",\"10.0\",\"5.00\",\"1.00\",\"0.00\"\n\"PLATE\",\"Light vehicle\",\"05 Jan 26\",\"10:00 AM\",\"QEW\",\"Hwy404\",\"10.0\",\"5.00\",\"1.00\",\"0.00\""
+        )
+        .as_bytes(),
+    );
+    let cmp_mixed = compare_trips_by_year(&parsed_mixed.trips);
+    let years_mixed: Vec<u32> = cmp_mixed.iter().map(|&(y, _)| y).collect();
+    assert_eq!(years_mixed, vec![2025, 2026, 2027]);
+
+    // Empty trips -> empty comparison
+    assert!(compare_trips_by_year(&[]).is_empty());
 }
 
 #[test]
